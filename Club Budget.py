@@ -1,10 +1,22 @@
 import mysql.connector
+import os
 from tkinter import *
 from tkinter import ttk,messagebox
 
-con=mysql.connector.connect(host='localhost',user='root',password='300808',database='Club_budget')
-print('Connected Successfully')
-cursor=con.cursor()
+db_password = os.environ.get("CLUB_DB_PASSWORD")
+if not db_password:
+    raise RuntimeError(
+        "Set the CLUB_DB_PASSWORD environment variable before starting the application."
+    )
+
+con = mysql.connector.connect(
+    host=os.environ.get("CLUB_DB_HOST", "localhost"),
+    user=os.environ.get("CLUB_DB_USER", "root"),
+    password=db_password,
+    database=os.environ.get("CLUB_DB_NAME", "Club_budget"),
+)
+print("Connected Successfully")
+cursor = con.cursor()
 
 #Backend 
 def add_event(E_name,E_date,Allocated_budget):
@@ -152,10 +164,15 @@ def on_view_summary_click():
     for cat, amt in expenses_by_category(eid):
         category_tree.insert('',END,values=(cat, amt))
 def delete_event(E_id):
-    cursor.execute('delete from Expenses where E_id=%s',(E_id,))
-    cursor.execute('delete from Sponsors where E_id=%s',(E_id,))
-    cursor.execute('delete from Events where E_id=%s',(E_id,))
-    con.commit()        
+    """Delete an event and its related records as one transaction."""
+    try:
+        cursor.execute('delete from Expenses where E_id=%s', (E_id,))
+        cursor.execute('delete from Sponsors where E_id=%s', (E_id,))
+        cursor.execute('delete from Events where E_id=%s', (E_id,))
+        con.commit()
+    except mysql.connector.Error:
+        con.rollback()
+        raise        
 
 root=Tk()
 root.title('Club Budget Tracker')
